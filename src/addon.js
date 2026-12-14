@@ -53,10 +53,11 @@ export function createAddon({ fetcher = (...args) => fetch(...args), store = cre
     const ref = TYPES.includes(type) ? parseMediaId(rawId, type) : null;
     if (!ref) return json({ error: 'Not found' }, 404);
     const id = ref.key;
-    const { title, trailers } = await resolveTrailers({ fetcher, cached, waitUntil, ref, type, config, origin, tmdbApiKey, plexToken });
+    const { title, trailers, partial } = await resolveTrailers({ fetcher, cached, waitUntil, ref, type, config, origin, tmdbApiKey, plexToken });
     const meta = { id, type, name: title ?? id, trailerStreams: toTrailerStreams(trailers) };
     if (!isAioClient(userAgent)) meta.links = toFusionLinks(trailers);
-    return json({ meta }, 200, { 'Cache-Control': 'public, max-age=3600', Vary: 'User-Agent' });
+    const cacheControl = partial ? 'public, max-age=300' : 'public, max-age=21600, stale-while-revalidate=86400';
+    return json({ meta }, 200, { 'Cache-Control': cacheControl, Vary: 'User-Agent' });
   }
 
   async function serveHls([language, storefront, kind, file], waitUntil) {
@@ -92,11 +93,11 @@ export function createAddon({ fetcher = (...args) => fetch(...args), store = cre
     const [head, ...rest] = segments;
 
     if (!head) return new Response(null, { status: 302, headers: { ...CORS, Location: `${base}/configure` } });
-    if (head === 'health' && !rest.length) return json({ status: 'ok', version: VERSION });
-    if (head === 'manifest.json' && !rest.length) return json(manifest(config));
+    if (head === 'health' && !rest.length) return json({ status: 'ok', version: VERSION }, 200, { 'Cache-Control': 'no-store' });
+    if (head === 'manifest.json' && !rest.length) return json(manifest(config), 200, { 'Cache-Control': 'public, max-age=86400' });
     if (head === 'configure' && !rest.length) {
       return new Response(configurePage(config, base, VERSION), {
-        headers: { ...CORS, 'Content-Type': 'text/html; charset=utf-8' }
+        headers: { ...CORS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }
       });
     }
     if (head === 'meta' && rest.length === 2 && rest[1].endsWith('.json')) {

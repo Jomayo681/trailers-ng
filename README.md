@@ -110,7 +110,7 @@ The free Workers plan is enough. You need a Cloudflare account and Node.js 22.13
 
 To use your own domain, add it in the Cloudflare dashboard under Workers, trailers-ng, Settings, Domains and Routes. To update, pull the latest code and run `npx wrangler deploy` again; secrets and the D1 data are kept.
 
-Meta responses are also cached whole in the Cache API for an hour, so a repeated request returns without resolving anything. Workers always run before the Cloudflare cache, so every request still invokes the Worker; a cached one is just very cheap. AIOMetadata caches trailer addon results for a day per title, so each AIOMetadata instance asks for a title at most once a day.
+Workers Cache is enabled in `wrangler.toml`, so Cloudflare answers repeated requests from its cache without running the Worker. Meta responses are fresh for 6 hours and served stale for up to a day while they refresh; a response that missed a source because of an error is cached for 5 minutes only. Responses vary by `User-Agent`, because AIOMetadata gets a different response than other clients. AIOMetadata also caches trailer addon results for a day per title.
 
 ## Self-host
 

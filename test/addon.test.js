@@ -263,3 +263,17 @@ test('tmdb ids resolve through wikidata to the same trailers', async () => {
     assert.ok(meta.trailerStreams.some(stream => stream.url?.includes('internetvideoarchive')), path);
   }
 });
+
+test('complete results are cached for hours, results with a failed source for minutes', async () => {
+  const complete = await get(createAddon({ fetcher: fakeFetcher(routes()) }), '/en/meta/movie/tt15398776.json');
+  assert.equal(complete.headers.get('Cache-Control'), 'public, max-age=21600, stale-while-revalidate=86400');
+  assert.equal(complete.headers.get('Vary'), 'User-Agent');
+
+  const withoutPlex = routes().filter(([pattern]) => !String(pattern).includes('plex.tv/api'));
+  const partial = await get(createAddon({ fetcher: fakeFetcher(withoutPlex) }), '/en/meta/movie/tt15398776.json');
+  assert.equal(partial.headers.get('Cache-Control'), 'public, max-age=300');
+
+  const addon = createAddon({ fetcher: fakeFetcher([]) });
+  assert.equal((await get(addon, '/manifest.json')).headers.get('Cache-Control'), 'public, max-age=86400');
+  assert.equal((await get(addon, '/health')).headers.get('Cache-Control'), 'no-store');
+});
