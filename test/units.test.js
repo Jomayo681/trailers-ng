@@ -447,3 +447,39 @@ test('the d1 store skips unchanged writes and retries setup after a failure', as
   assert.equal(statements.filter(([sql]) => sql.startsWith('INSERT')).length, 1);
   assert.match(statements[0][0], /WITHOUT ROWID/);
 });
+
+test('release stage uses tmdb series status and movie age', async () => {
+  const { releaseStage, sourcePolicy, tmdbReleasePolicy } = await import('../src/resolve.js');
+  const now = Date.parse('2026-12-14');
+  const DAY = 24 * 60 * 60;
+  assert.equal(releaseStage({ type: 'movie', released: '2026-10-01' }, now), 'new');
+  assert.equal(releaseStage({ type: 'movie', released: '2025-06-01' }, now), 'released');
+  assert.equal(releaseStage({ type: 'movie', released: '1999-03-31' }, now), 'old');
+  assert.equal(releaseStage({ type: 'movie', released: null }, now), 'new');
+  assert.equal(releaseStage({ type: 'movie', released: null, tmdb: { released: '2001-01-01' } }, now), 'old');
+  assert.equal(releaseStage({ type: 'series', released: '2016-07-15' }, now), 'released');
+  const series = { released: '2016-07-15', lastAir: '2022-07-01', upcoming: false, ended: false };
+  assert.equal(releaseStage({ type: 'series', released: '2016-07-15', tmdb: series }, now), 'released');
+  assert.equal(releaseStage({ type: 'series', tmdb: { ...series, upcoming: true } }, now), 'new');
+  assert.equal(releaseStage({ type: 'series', tmdb: { ...series, lastAir: '2026-11-01' } }, now), 'new');
+  assert.equal(releaseStage({ type: 'series', tmdb: { ...series, ended: true } }, now), 'old');
+  assert.deepEqual(sourcePolicy('old')(['x']), { fresh: 90 * DAY, keep: 365 * DAY });
+  assert.deepEqual(sourcePolicy('old')([]), { fresh: 30 * DAY, keep: 365 * DAY });
+  assert.deepEqual(sourcePolicy('new')([]), { fresh: 12 * 60 * 60, keep: 30 * DAY });
+  assert.equal(tmdbReleasePolicy({ released: '1999-03-31' }, now).fresh, 180 * DAY);
+  assert.equal(tmdbReleasePolicy({ ...series, ended: true }, now).fresh, 180 * DAY);
+  assert.equal(tmdbReleasePolicy(series, now).fresh, 7 * DAY);
+});
+
+test('tmdb details map to release info', async () => {
+  const { tmdbDetailsToRelease } = await import('../src/providers/youtube.js');
+  assert.deepEqual(tmdbDetailsToRelease({ release_date: '1999-03-31' }, 'movie'), { released: '1999-03-31' });
+  assert.deepEqual(tmdbDetailsToRelease({ release_date: '' }, 'movie'), { released: null });
+  assert.deepEqual(
+    tmdbDetailsToRelease(
+      { first_air_date: '2016-07-15', last_air_date: '2025-12-31', next_episode_to_air: null, status: 'Ended' },
+      'series'
+    ),
+    { released: '2016-07-15', lastAir: '2025-12-31', upcoming: false, ended: true }
+  );
+});

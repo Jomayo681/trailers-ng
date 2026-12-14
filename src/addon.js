@@ -65,7 +65,7 @@ export function createAddon({ fetcher = (...args) => fetch(...args), store = cre
     if (!/^[a-z]{2}$/.test(language ?? '') || !/^[a-z]{2}$/.test(storefront ?? '')) return null;
     if (!['movie', 'show'].includes(kind) || !APPLE_ID.test(id ?? '') || !file.endsWith('.m3u8')) return null;
     const apple = { id, kind };
-    const preview = await cached(appleCacheKey(storefront, apple), sourcePolicy(null), () => applePreview(fetcher, apple, storefront), {
+    const preview = await cached(appleCacheKey(storefront, apple), sourcePolicy('new'), () => applePreview(fetcher, apple, storefront), {
       waitUntil
     });
     if (!preview) return null;

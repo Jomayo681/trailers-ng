@@ -35,16 +35,42 @@ export function tmdbVideosToTrailers(videos) {
     .map(video => youtubeTrailer({ ytId: video.key, title: video.name?.trim(), lang: video.iso_639_1, kind: KINDS[video.type] }));
 }
 
+async function tmdbIdFor(fetcher, { imdbId, tmdbId, type }, apiKey) {
+  const id = Number(tmdbId);
+  if (Number.isSafeInteger(id) && id > 0) return id;
+  if (!imdbId) return null;
+  const find = tmdbRequest(`find/${imdbId}`, apiKey, { external_source: 'imdb_id' });
+  const found = await fetchJson(fetcher, find.url, { headers: find.headers, strict: true });
+  const foundId = (type === 'series' ? found?.tv_results : found?.movie_results)?.[0]?.id;
+  return Number.isSafeInteger(foundId) ? foundId : null;
+}
+
+const ENDED_STATUSES = new Set(['Ended', 'Canceled']);
+
+export function tmdbDetailsToRelease(details, type) {
+  if (!details) return null;
+  const date = value => (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null);
+  if (type !== 'series') return { released: date(details.release_date) };
+  return {
+    released: date(details.first_air_date),
+    lastAir: date(details.last_air_date),
+    upcoming: Boolean(details.next_episode_to_air),
+    ended: ENDED_STATUSES.has(details.status)
+  };
+}
+
+export async function tmdbRelease(fetcher, { imdbId, tmdbId, type }, apiKey) {
+  const id = await tmdbIdFor(fetcher, { imdbId, tmdbId, type }, apiKey);
+  if (!id) return null;
+  const request = tmdbRequest(`${type === 'series' ? 'tv' : 'movie'}/${id}`, apiKey);
+  const details = await fetchJson(fetcher, request.url, { headers: request.headers, strict: true });
+  return tmdbDetailsToRelease(details, type);
+}
+
 export async function tmdbTrailers(fetcher, { imdbId, tmdbId, type }, apiKey, languages) {
   const media = type === 'series' ? 'tv' : 'movie';
-  let id = Number(tmdbId);
-  if (!Number.isSafeInteger(id) || id <= 0) {
-    if (!imdbId) return [];
-    const find = tmdbRequest(`find/${imdbId}`, apiKey, { external_source: 'imdb_id' });
-    const found = await fetchJson(fetcher, find.url, { headers: find.headers, strict: true });
-    id = (type === 'series' ? found?.tv_results : found?.movie_results)?.[0]?.id;
-    if (!Number.isSafeInteger(id)) return [];
-  }
+  const id = await tmdbIdFor(fetcher, { imdbId, tmdbId, type }, apiKey);
+  if (!id) return [];
   const videos = tmdbRequest(`${media}/${id}/videos`, apiKey, {
     include_video_language: languages.join(',')
   });

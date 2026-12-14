@@ -29,6 +29,8 @@ Titles are matched by IMDb id (`tt…`) or TMDB id (`tmdb:…`); TMDB ids are ma
 
 Resolved ids are cached for a year when all of them were found, and refreshed monthly when some are missing, since Wikidata entries can gain ids later.
 
+Source results are refreshed based on how likely a title is to get new trailers. New titles (released in the last 180 days, or series that aired recently or have an upcoming episode) refresh every 2 days, or every 12 hours when nothing was found. Released titles refresh every 14 days (3 days when nothing was found). Old titles (movies older than 2 years and ended series) refresh every 90 days (30 days when nothing was found). With a TMDB API key the release date and series status come from TMDB, otherwise from Wikidata.
+
 Known limits:
 
 - Apple TV exposes a trailer on its public pages for movies and for Apple TV+ series only, so other series get no Apple TV trailer.

@@ -240,7 +240,7 @@ test('youtube trailers can be turned off', async () => {
   const { meta } = await (await get(addon, '/pl+en+noyt/meta/movie/tt15398776.json')).json();
   assert.ok(meta.trailerStreams.length > 0);
   assert.ok(meta.trailerStreams.every(stream => !stream.ytId));
-  assert.equal(fetcher.calls.some(call => call.url.includes('themoviedb')), false);
+  assert.equal(fetcher.calls.some(call => /themoviedb.*\/videos/.test(call.url)), false);
 });
 
 test('tmdb ids resolve through wikidata to the same trailers', async () => {

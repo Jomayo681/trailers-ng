@@ -4,7 +4,7 @@ import { filmwebTrailers, findFilmwebId } from './providers/filmweb.js';
 import { plexTrailers } from './providers/plex.js';
 import { rottenTomatoesTrailers } from './providers/rottentomatoes.js';
 import { lookupIds } from './providers/wikidata.js';
-import { cinemetaTrailers, tmdbTrailers } from './providers/youtube.js';
+import { cinemetaTrailers, tmdbRelease, tmdbTrailers } from './providers/youtube.js';
 import { WEBEDIA_SITES, webediaTrailers } from './providers/webedia.js';
 import { mubiTrailer } from './providers/mubi.js';
 import { selectTrailers } from './select.js';
@@ -12,6 +12,7 @@ import { selectTrailers } from './select.js';
 const HOUR = 60 * 60;
 const DAY = 24 * HOUR;
 const RECENT_DAYS = 180;
+const OLD_DAYS = 730;
 const ENOUGH_DIRECT_TRAILERS = 2;
 const MAX_YOUTUBE_TRAILERS = 4;
 
@@ -21,13 +22,41 @@ export function isRecent(released, now = Date.now()) {
   return now - time < RECENT_DAYS * DAY * 1000;
 }
 
-export function sourcePolicy(released, now) {
-  const recent = isRecent(released, now);
+function daysSince(date, now) {
+  const time = date ? Date.parse(date) : NaN;
+  return Number.isFinite(time) ? (now - time) / (DAY * 1000) : null;
+}
+
+export function releaseStage({ type, released, tmdb }, now = Date.now()) {
+  if (type === 'series') {
+    if (!tmdb) return isRecent(released, now) ? 'new' : 'released';
+    const age = daysSince(tmdb.lastAir ?? tmdb.released, now);
+    if (tmdb.upcoming || age === null || age < RECENT_DAYS) return 'new';
+    return tmdb.ended ? 'old' : 'released';
+  }
+  const age = daysSince(tmdb?.released ?? released, now);
+  if (age === null || age < RECENT_DAYS) return 'new';
+  return age < OLD_DAYS ? 'released' : 'old';
+}
+
+const STAGE_POLICIES = {
+  new: { found: 2 * DAY, missing: 12 * HOUR, keep: 30 * DAY },
+  released: { found: 14 * DAY, missing: 3 * DAY, keep: 60 * DAY },
+  old: { found: 90 * DAY, missing: 30 * DAY, keep: 365 * DAY }
+};
+
+export function sourcePolicy(stage) {
+  const { found, missing, keep } = STAGE_POLICIES[stage] ?? STAGE_POLICIES.new;
   return value => {
-    const found = Array.isArray(value) ? value.length > 0 : Boolean(value);
-    if (recent) return { fresh: found ? 2 * DAY : 12 * HOUR, keep: 30 * DAY };
-    return { fresh: found ? 14 * DAY : 3 * DAY, keep: 60 * DAY };
+    const hasValue = Array.isArray(value) ? value.length > 0 : Boolean(value);
+    return { fresh: hasValue ? found : missing, keep };
   };
+}
+
+export function tmdbReleasePolicy(release, now = Date.now()) {
+  if (!release) return { fresh: 7 * DAY, keep: 30 * DAY };
+  const settled = release.ended ?? daysSince(release.released, now) >= OLD_DAYS;
+  return settled ? { fresh: 180 * DAY, keep: 365 * DAY } : { fresh: 7 * DAY, keep: 90 * DAY };
 }
 
 export function idsPolicy(ids) {
@@ -66,13 +95,14 @@ export async function resolveTrailers({ fetcher, cached, waitUntil, ref, type, c
     partial = true;
     return fallback;
   };
+  const release = (ref.imdbId || ref.tmdbId) && tmdbApiKey ? releaseInfo({ fetcher, cached, options, ref, type, tmdbApiKey }) : null;
   const ids = await cached(`ids:v5:${type}:${ref.key}`, idsPolicy, () => lookupIds(fetcher, ref, type), options).catch(soft(null));
   const imdbId = ids?.imdbId ?? ref.imdbId ?? null;
   const tmdbId = ids?.tmdbId ?? ref.tmdbId ?? null;
   const preferred = config.lang;
   const useEnglish = preferred === 'en' || config.english;
   const languages = useEnglish && preferred !== 'en' ? [preferred, 'en'] : [preferred];
-  const policy = sourcePolicy(ids?.released);
+  const policy = sourcePolicy(releaseStage({ type, released: ids?.released, tmdb: await release }));
   const tasks = [];
 
   if (useEnglish && imdbId) {
@@ -130,6 +160,15 @@ export async function resolveTrailers({ fetcher, cached, waitUntil, ref, type, c
   if (englishDirect.length) return { title, trailers: englishDirect, partial };
   const englishYoutube = youtube.filter(trailer => trailer.lang === 'en').slice(0, MAX_YOUTUBE_TRAILERS);
   return { title, trailers: selectTrailers(withOrder([englishYoutube]), ['en']), partial };
+}
+
+function releaseInfo({ fetcher, cached, options, ref, type, tmdbApiKey }) {
+  return cached(
+    `tmdb-release:v1:${type}:${ref.key}`,
+    tmdbReleasePolicy,
+    () => tmdbRelease(fetcher, { imdbId: ref.imdbId, tmdbId: ref.tmdbId, type }, tmdbApiKey),
+    options
+  ).catch(() => null);
 }
 
 const filmwebIdPolicy = id => (id ? { fresh: 365 * DAY, keep: 730 * DAY } : { fresh: 30 * DAY, keep: 30 * DAY });
