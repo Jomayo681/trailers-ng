@@ -12,7 +12,8 @@ It is meant to be used as a trailer source for a metadata addon such as AIOMetad
 - YouTube trailers (Stream Objects with `ytId`) come from TMDB in the preferred language when the instance has a TMDB API key, after the direct files. Without a key, Cinemeta provides English YouTube trailers when no direct English trailer exists.
 - A configuration page that builds the manifest URL.
 - Runs on Cloudflare Workers or self-hosted with Node.js or Docker.
-- Persistent shared cache: results are cached per title and source, so every user benefits from lookups made by others. Stale entries are served right away and refreshed in the background.
+- Persistent shared cache: results are cached per title and source, so every user benefits from lookups made by others. Stale entries are served right away and refreshed in the background. New titles are refreshed often, old movies and ended series rarely.
+- On Cloudflare Workers, repeated requests are answered from the Cloudflare cache without running the Worker.
 
 ## Sources
 
@@ -62,7 +63,7 @@ Both keys are optional and are set per instance, never per user.
 
 | Key | What it enables | How to get it |
 | --- | --- | --- |
-| `TMDB_API_KEY` | YouTube trailers in the preferred language | Create a free account on [themoviedb.org](https://www.themoviedb.org/), then in Settings, API request an API key. Either the v3 API key or the v4 read access token works |
+| `TMDB_API_KEY` | YouTube trailers in the preferred language, and release dates and series status, so old titles are refreshed less often and series with a new season more often | Create a free account on [themoviedb.org](https://www.themoviedb.org/), then in Settings, API request an API key. Either the v3 API key or the v4 read access token works |
 | `PLEX_TOKEN` | Plex trailers on hosts where Plex rate limits anonymous tokens, such as Cloudflare Workers | A free Plex account is enough. Sign in on [app.plex.tv](https://app.plex.tv/), open any movie, choose Get Info, then View XML, and copy the value of `X-Plex-Token` from the address of the page that opens |
 
 A Plex token gives access to your Plex account, so keep it secret: set it only as a Worker secret or an environment variable, never in a file you commit.

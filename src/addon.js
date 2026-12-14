@@ -8,7 +8,7 @@ import { applePreview } from './providers/apple.js';
 import { appleCacheKey, resolveTrailers, sourcePolicy } from './resolve.js';
 import { ID_PREFIXES, parseMediaId } from './ids.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 export function isAioClient(userAgent) {
   return /^AIOMetadata\b/i.test(userAgent ?? '');
