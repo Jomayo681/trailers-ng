@@ -9,3 +9,7 @@ enabled = true
 binding = "CACHE_DB"
 database_name = "trailers-ng-cache"
 database_id = "36a27336-d04d-480a-88dd-13552aab2b22"
+
+[observability]
+enabled = true
+head_sampling_rate = 0.05
