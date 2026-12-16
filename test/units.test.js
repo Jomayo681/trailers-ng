@@ -11,20 +11,22 @@ test('config uses a readable url segment', () => {
   assert.equal(encodeConfig({ lang: 'pl', english: true }), 'pl+en');
   assert.equal(encodeConfig({ lang: 'pl', english: false }), 'pl');
   assert.equal(encodeConfig({ lang: 'en', english: false }), 'en');
-  assert.deepEqual(decodeConfig('pl+en'), { lang: 'pl', english: true, youtube: true });
-  assert.deepEqual(decodeConfig('pl+en+noyt'), { lang: 'pl', english: true, youtube: false });
-  assert.deepEqual(decodeConfig('en+noyt'), { lang: 'en', english: true, youtube: false });
-  assert.equal(encodeConfig({ lang: 'pl', english: false, youtube: false }), 'pl+noyt');
-  assert.deepEqual(decodeConfig('pl%2Ben'), { lang: 'pl', english: true, youtube: true });
-  assert.deepEqual(decodeConfig('pl'), { lang: 'pl', english: false, youtube: true });
-  assert.deepEqual(decodeConfig(null), { lang: 'en', english: true, youtube: true });
+  assert.deepEqual(decodeConfig('pl+en'), { lang: 'pl', english: true, youtube: true, fusion: false });
+  assert.deepEqual(decodeConfig('pl+en+noyt'), { lang: 'pl', english: true, youtube: false, fusion: false });
+  assert.deepEqual(decodeConfig('en+noyt'), { lang: 'en', english: true, youtube: false, fusion: false });
+  assert.equal(encodeConfig({ lang: 'pl', english: false, youtube: false, fusion: false }), 'pl+noyt');
+  assert.deepEqual(decodeConfig('pl%2Ben'), { lang: 'pl', english: true, youtube: true, fusion: false });
+  assert.deepEqual(decodeConfig('pl'), { lang: 'pl', english: false, youtube: true, fusion: false });
+  assert.deepEqual(decodeConfig(null), { lang: 'en', english: true, youtube: true, fusion: false });
+  assert.equal(encodeConfig({ lang: 'pl', english: true, fusion: true }), 'pl+en+fusion');
+  assert.deepEqual(decodeConfig('pl+en+fusion'), { lang: 'pl', english: true, youtube: true, fusion: true });
   assert.equal(decodeConfig('xx'), null);
   assert.equal(decodeConfig('not a config!'), null);
 });
 
 test('old base64 config urls still work', () => {
-  assert.deepEqual(decodeConfig('eyJsIjoicGwiLCJlIjoxfQ'), { lang: 'pl', english: true, youtube: true });
-  assert.deepEqual(decodeConfig('eyJsIjoicGwiLCJlIjoxLCJvIjoxfQ'), { lang: 'pl', english: true, youtube: true });
+  assert.deepEqual(decodeConfig('eyJsIjoicGwiLCJlIjoxfQ'), { lang: 'pl', english: true, youtube: true, fusion: false });
+  assert.deepEqual(decodeConfig('eyJsIjoicGwiLCJlIjoxLCJvIjoxfQ'), { lang: 'pl', english: true, youtube: true, fusion: false });
 });
 
 test('playlist description lists audio languages and nominal height', () => {

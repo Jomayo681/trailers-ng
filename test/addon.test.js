@@ -180,13 +180,10 @@ test('youtube trailers in the preferred language follow the direct ones', async 
   assert.equal(meta.trailerStreams.some(stream => stream.ytId === 'enTrailer01'), false);
 });
 
-test('fusion links are added for other clients but not for AIOMetadata', async () => {
-  const config = encodeConfig({ lang: 'en', english: true });
-  const path = `${ORIGIN}/${config}/meta/movie/tt15398776.json`;
+test('fusion links are added only when enabled in the config, the same for every client', async () => {
   const addon = createAddon({ fetcher: fakeFetcher(routes()) });
-
-  const fusion = await addon(new Request(path, { headers: { 'User-Agent': 'Fusion/1.0' } }), { origin: ORIGIN });
-  assert.equal(fusion.headers.get('Vary'), 'User-Agent');
+  const fusion = await addon(new Request(`${ORIGIN}/en+fusion/meta/movie/tt15398776.json`, { headers: { 'User-Agent': 'Fusion/1.0' } }), { origin: ORIGIN });
+  assert.equal(fusion.headers.get('Vary'), null);
   const { meta } = await fusion.json();
   assert.ok(meta.links.length > 0);
   for (const link of meta.links) {
@@ -195,10 +192,10 @@ test('fusion links are added for other clients but not for AIOMetadata', async (
   }
   assert.equal(meta.links.length, meta.trailerStreams.filter(stream => stream.url).length);
 
-  const aio = await addon(new Request(path, { headers: { 'User-Agent': 'AIOMetadata/1.30.0' } }), { origin: ORIGIN });
-  const aioMeta = (await aio.json()).meta;
-  assert.equal(aioMeta.links, undefined);
-  assert.ok(aioMeta.trailerStreams.length > 0);
+  const plain = await addon(new Request(`${ORIGIN}/en/meta/movie/tt15398776.json`, { headers: { 'User-Agent': 'Fusion/1.0' } }), { origin: ORIGIN });
+  const plainMeta = (await plain.json()).meta;
+  assert.equal(plainMeta.links, undefined);
+  assert.ok(plainMeta.trailerStreams.length > 0);
 });
 
 function tmdbRoutes() {
@@ -264,10 +261,10 @@ test('tmdb ids resolve through wikidata to the same trailers', async () => {
   }
 });
 
-test('complete results are cached for hours, results with a failed source for minutes', async () => {
+test('cache time follows the title age, results with a failed or slow source are cached for minutes', async () => {
   const complete = await get(createAddon({ fetcher: fakeFetcher(routes()) }), '/en/meta/movie/tt15398776.json');
-  assert.equal(complete.headers.get('Cache-Control'), 'public, max-age=21600, stale-while-revalidate=86400');
-  assert.equal(complete.headers.get('Vary'), 'User-Agent');
+  assert.equal(complete.headers.get('Cache-Control'), 'public, max-age=604800, stale-while-revalidate=2592000');
+  assert.equal(complete.headers.get('Vary'), null);
 
   const withoutPlex = routes().filter(([pattern]) => !String(pattern).includes('plex.tv/api'));
   const partial = await get(createAddon({ fetcher: fakeFetcher(withoutPlex) }), '/en/meta/movie/tt15398776.json');
@@ -276,4 +273,28 @@ test('complete results are cached for hours, results with a failed source for mi
   const addon = createAddon({ fetcher: fakeFetcher([]) });
   assert.equal((await get(addon, '/manifest.json')).headers.get('Cache-Control'), 'public, max-age=86400');
   assert.equal((await get(addon, '/health')).headers.get('Cache-Control'), 'no-store');
+});
+
+test('slow sources do not hold the response past the deadline and finish in the background', async () => {
+  const fast = fakeFetcher(routes());
+  let release;
+  const gate = new Promise(resolve => {
+    release = resolve;
+  });
+  const fetcher = async (url, init) => {
+    if (String(url).includes('rottentomatoes') || String(url).includes('theplatform')) await gate;
+    return fast(url, init);
+  };
+  const background = [];
+  const addon = createAddon({ fetcher, deadlineMs: 1500 });
+  const started = Date.now();
+  const response = await addon(new Request(`${ORIGIN}/en/meta/movie/tt15398776.json`), {
+    origin: ORIGIN,
+    waitUntil: promise => background.push(promise)
+  });
+  assert.ok(Date.now() - started < 3000);
+  assert.equal(response.headers.get('Cache-Control'), 'public, max-age=300');
+  assert.ok((await response.json()).meta.trailerStreams.length > 0);
+  release();
+  await Promise.allSettled(background);
 });

@@ -88,21 +88,46 @@ export function appleTrailers(preview, languages, storefront, apple, origin) {
     }));
 }
 
-export async function resolveTrailers({ fetcher, cached, waitUntil, ref, type, config, origin, tmdbApiKey, plexToken }) {
+function createDeadline(ms) {
+  let timer;
+  const reached = new Promise(resolve => {
+    if (Number.isFinite(ms)) timer = setTimeout(resolve, ms);
+  });
+  return { reached, clear: () => clearTimeout(timer) };
+}
+
+export async function resolveTrailers({ fetcher, cached, waitUntil, ref, type, config, origin, tmdbApiKey, plexToken, deadlineMs }) {
+  const deadline = createDeadline(deadlineMs ?? Infinity);
+  try {
+    return await resolveWithin(deadline.reached, { fetcher, cached, waitUntil, ref, type, config, origin, tmdbApiKey, plexToken });
+  } finally {
+    deadline.clear();
+  }
+}
+
+async function resolveWithin(deadline, { fetcher, cached, waitUntil, ref, type, config, origin, tmdbApiKey, plexToken }) {
   const options = { waitUntil };
   let partial = false;
   const soft = fallback => () => {
     partial = true;
     return fallback;
   };
+  const inTime = (task, fallback) => {
+    waitUntil?.(task.catch(() => {}));
+    return Promise.race([task, deadline.then(soft(fallback))]);
+  };
   const release = (ref.imdbId || ref.tmdbId) && tmdbApiKey ? releaseInfo({ fetcher, cached, options, ref, type, tmdbApiKey }) : null;
-  const ids = await cached(`ids:v5:${type}:${ref.key}`, idsPolicy, () => lookupIds(fetcher, ref, type), options).catch(soft(null));
+  const ids = await inTime(
+    cached(`ids:v5:${type}:${ref.key}`, idsPolicy, () => lookupIds(fetcher, ref, type), options).catch(soft(null)),
+    null
+  );
   const imdbId = ids?.imdbId ?? ref.imdbId ?? null;
   const tmdbId = ids?.tmdbId ?? ref.tmdbId ?? null;
   const preferred = config.lang;
   const useEnglish = preferred === 'en' || config.english;
   const languages = useEnglish && preferred !== 'en' ? [preferred, 'en'] : [preferred];
-  const policy = sourcePolicy(releaseStage({ type, released: ids?.released, tmdb: await release }));
+  const stage = releaseStage({ type, released: ids?.released, tmdb: await inTime(release ?? Promise.resolve(null), null) });
+  const policy = sourcePolicy(stage);
   const tasks = [];
 
   if (useEnglish && imdbId) {
@@ -142,8 +167,10 @@ export async function resolveTrailers({ fetcher, cached, waitUntil, ref, type, c
   }
 
   const [results, youtube] = await Promise.all([
-    Promise.all(tasks.map(task => task.catch(soft([])))),
-    config.youtube ? youtubeTrailers({ fetcher, cached, options, policy, ref, imdbId, tmdbId, type, languages, tmdbApiKey, soft }) : []
+    Promise.all(tasks.map(task => inTime(task.catch(soft([])), []))),
+    config.youtube
+      ? inTime(youtubeTrailers({ fetcher, cached, options, policy, ref, imdbId, tmdbId, type, languages, tmdbApiKey, soft }), [])
+      : []
   ]);
   const direct = withOrder(results);
   const title = ids?.title ?? null;
@@ -154,12 +181,12 @@ export async function resolveTrailers({ fetcher, cached, waitUntil, ref, type, c
       ? []
       : youtube.filter(trailer => trailer.lang === preferred).slice(0, MAX_YOUTUBE_TRAILERS);
   const preferredList = selectTrailers([...direct, ...withOrder([preferredYoutube])], [preferred]);
-  if (preferredList.length || !useEnglish) return { title, trailers: preferredList, partial };
+  if (preferredList.length || !useEnglish) return { title, trailers: preferredList, partial, stage };
 
   const englishDirect = selectTrailers(direct, ['en']);
-  if (englishDirect.length) return { title, trailers: englishDirect, partial };
+  if (englishDirect.length) return { title, trailers: englishDirect, partial, stage };
   const englishYoutube = youtube.filter(trailer => trailer.lang === 'en').slice(0, MAX_YOUTUBE_TRAILERS);
-  return { title, trailers: selectTrailers(withOrder([englishYoutube]), ['en']), partial };
+  return { title, trailers: selectTrailers(withOrder([englishYoutube]), ['en']), partial, stage };
 }
 
 function releaseInfo({ fetcher, cached, options, ref, type, tmdbApiKey }) {

@@ -49,9 +49,10 @@ footer a{color:var(--muted)}
 <label>Preferred language<select id="lang">${options}</select></label>
 <label class="check" id="english-row"${config.lang === 'en' ? ' hidden' : ''}><input type="checkbox" id="english"${checked(config.english)}><span>Fall back to English<small>Show English trailers when there is none in the preferred language.</small></span></label>
 <label class="check"><input type="checkbox" id="youtube"${checked(config.youtube)}><span>YouTube trailers<small>Add YouTube trailers after the direct files.</small></span></label>
+<label class="check"><input type="checkbox" id="fusion"${checked(config.fusion)}><span>Fusion links<small>Also return the trailers as links for Fusion. Leave off for AIOMetadata, which would list them twice.</small></span></label>
 <label>Manifest URL<input type="text" id="manifest" readonly></label>
 <div class="row"><button type="button" id="copy">Copy</button></div>
-<p class="hint">This is a trailer provider, not a regular addon. Paste the URL into AIOMetadata as the trailer addon (Meta Providers, Trailers), or add it in Fusion.</p>
+<p class="hint">This is a trailer provider, not a regular addon. Paste the URL into AIOMetadata as the trailer addon (Meta Providers, Trailers), or add it in Fusion with Fusion links turned on.</p>
 </form>
 <footer>Trailers NG ${escapeHtml(version)}<br>YouTube fallback trailers use data from <a href="https://www.themoviedb.org/" rel="noopener">TMDB</a> when the instance has a TMDB API key. This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>
 </main>
@@ -63,6 +64,7 @@ function encode() {
   const parts = [lang];
   if (lang !== 'en' && el('english').checked) parts.push('en');
   if (!el('youtube').checked) parts.push('noyt');
+  if (el('fusion').checked) parts.push('fusion');
   return parts.join('+');
 }
 function update() {

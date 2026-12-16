@@ -12,7 +12,7 @@ export const LANGUAGES = {
   ja: { name: '日本語', storefront: 'jp' }
 };
 
-export const DEFAULT_CONFIG = Object.freeze({ lang: 'en', english: true, youtube: true });
+export const DEFAULT_CONFIG = Object.freeze({ lang: 'en', english: true, youtube: true, fusion: false });
 
 export function storefrontFor(language) {
   return LANGUAGES[language]?.storefront ?? 'us';
@@ -28,10 +28,11 @@ export function encodeConfig(config) {
   const parts = [normalized.lang];
   if (normalized.english && normalized.lang !== 'en') parts.push('en');
   if (!normalized.youtube) parts.push('noyt');
+  if (normalized.fusion) parts.push('fusion');
   return parts.join('+');
 }
 
-const READABLE_CONFIG = /^([a-z]{2})((?:\+(?:en|noyt))*)$/;
+const READABLE_CONFIG = /^([a-z]{2})((?:\+(?:en|noyt|fusion))*)$/;
 
 export function decodeConfig(segment) {
   if (!segment) return { ...DEFAULT_CONFIG };
@@ -42,7 +43,8 @@ export function decodeConfig(segment) {
     return normalizeConfig({
       lang: readable[1],
       english: flags.includes('en') || readable[1] === 'en',
-      youtube: !flags.includes('noyt')
+      youtube: !flags.includes('noyt'),
+      fusion: flags.includes('fusion')
     });
   }
   try {
@@ -58,6 +60,7 @@ export function normalizeConfig(config) {
   return {
     lang: Object.hasOwn(LANGUAGES, config?.lang) ? config.lang : DEFAULT_CONFIG.lang,
     english: config?.english !== false,
-    youtube: config?.youtube !== false
+    youtube: config?.youtube !== false,
+    fusion: config?.fusion === true
   };
 }

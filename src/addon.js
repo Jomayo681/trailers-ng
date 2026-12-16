@@ -10,11 +10,13 @@ import { ID_PREFIXES, parseMediaId } from './ids.js';
 
 export const VERSION = '0.2.0';
 
-export function isAioClient(userAgent) {
-  return /^AIOMetadata\b/i.test(userAgent ?? '');
-}
-
 const TYPES = ['movie', 'series'];
+const PARTIAL_CACHE_CONTROL = 'public, max-age=300';
+const STAGE_CACHE_CONTROL = {
+  new: 'public, max-age=21600, stale-while-revalidate=86400',
+  released: 'public, max-age=86400, stale-while-revalidate=604800',
+  old: 'public, max-age=604800, stale-while-revalidate=2592000'
+};
 const RESERVED = new Set(['manifest.json', 'meta', 'configure', 'hls', 'health']);
 const APPLE_ID = /^umc\.cmc\.[a-z0-9]+$/i;
 
@@ -37,7 +39,7 @@ function manifest(config) {
     id: 'community.trailers-ng',
     version: VERSION,
     name: `Trailers NG (${language})`,
-    description: `Trailer provider only: returns meta.trailerStreams (and links for Fusion) with direct trailer files from Plex, Rotten Tomatoes, Apple TV and Filmweb, with YouTube trailers as a fallback, and no other metadata. Preferred language: ${LANGUAGES[config.lang].name}.`,
+    description: `Trailer provider only: returns meta.trailerStreams (and links for Fusion when enabled) with direct trailer files from Plex, Rotten Tomatoes, Apple TV and Filmweb, with YouTube trailers as a fallback, and no other metadata. Preferred language: ${LANGUAGES[config.lang].name}.`,
     resources: [{ name: 'meta', types: TYPES, idPrefixes: ID_PREFIXES }],
     types: TYPES,
     idPrefixes: ID_PREFIXES,
@@ -46,18 +48,25 @@ function manifest(config) {
   };
 }
 
-export function createAddon({ fetcher = (...args) => fetch(...args), store = createMemoryStore(), tmdbApiKey, plexToken } = {}) {
+export function createAddon({
+  fetcher = (...args) => fetch(...args),
+  store = createMemoryStore(),
+  tmdbApiKey,
+  plexToken,
+  deadlineMs = 4500
+} = {}) {
   const cached = createCachedLookup(store);
 
-  async function serveMeta(type, rawId, config, origin, waitUntil, userAgent) {
+  async function serveMeta(type, rawId, config, origin, waitUntil) {
     const ref = TYPES.includes(type) ? parseMediaId(rawId, type) : null;
     if (!ref) return json({ error: 'Not found' }, 404);
     const id = ref.key;
-    const { title, trailers, partial } = await resolveTrailers({ fetcher, cached, waitUntil, ref, type, config, origin, tmdbApiKey, plexToken });
+    const { title, trailers, partial, stage } = await resolveTrailers({
+      fetcher, cached, waitUntil, ref, type, config, origin, tmdbApiKey, plexToken, deadlineMs
+    });
     const meta = { id, type, name: title ?? id, trailerStreams: toTrailerStreams(trailers) };
-    if (!isAioClient(userAgent)) meta.links = toFusionLinks(trailers);
-    const cacheControl = partial ? 'public, max-age=300' : 'public, max-age=21600, stale-while-revalidate=86400';
-    return json({ meta }, 200, { 'Cache-Control': cacheControl, Vary: 'User-Agent' });
+    if (config.fusion) meta.links = toFusionLinks(trailers);
+    return json({ meta }, 200, { 'Cache-Control': partial ? PARTIAL_CACHE_CONTROL : STAGE_CACHE_CONTROL[stage] });
   }
 
   async function serveHls([language, storefront, kind, file], waitUntil) {
@@ -101,7 +110,7 @@ export function createAddon({ fetcher = (...args) => fetch(...args), store = cre
       });
     }
     if (head === 'meta' && rest.length === 2 && rest[1].endsWith('.json')) {
-      return serveMeta(rest[0], rest[1].slice(0, -'.json'.length), config, base, waitUntil, request.headers.get('User-Agent'));
+      return serveMeta(rest[0], rest[1].slice(0, -'.json'.length), config, base, waitUntil);
     }
     if (head === 'hls' && rest.length === 4) {
       const response = await serveHls(rest, waitUntil);

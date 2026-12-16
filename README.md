@@ -44,12 +44,13 @@ Open `/configure` on your instance, pick the options and copy the manifest URL.
 - **Preferred language**: listed first.
 - **Fall back to English**: when there is no trailer in the preferred language, English trailers are shown instead, so there is always a trailer. Without it, titles with no trailer in the preferred language get none. Not shown when English is the preferred language.
 - **YouTube trailers** (on by default): YouTube trailers in the preferred language, added after the direct files when there are fewer than two of them. Turn it off to get direct files only.
+- **Fusion links** (off by default): also returns the trailers in `meta.links` for Fusion. Leave it off for AIOMetadata, which reads both fields and would list every trailer twice.
 
-The configuration is part of the URL, for example `/pl+en/manifest.json` (Polish with English fallback) or `/pl+noyt/manifest.json` (Polish, no YouTube). Nothing is stored on the server.
+The configuration is part of the URL, for example `/pl+en/manifest.json` (Polish with English fallback) or `/pl+noyt/manifest.json` (Polish, no YouTube), or `/en+fusion/manifest.json` (English, with Fusion links). Nothing is stored on the server.
 
 ## Response formats
 
-Every response carries `meta.trailerStreams`. Requests from anything other than AIOMetadata also get `meta.links` in the Fusion trailer format (`trailers`, `provider`). AIOMetadata reads both fields, so it gets only `trailerStreams` to avoid duplicates. It is recognised by its `User-Agent` header (`AIOMetadata/...`).
+Every response carries `meta.trailerStreams`. With the Fusion links option, responses also get `meta.links` in the Fusion trailer format (`trailers`, `provider`). The response depends only on the URL, never on the client, so it can be cached by URL.
 
 ## Using it with AIOMetadata
 
@@ -113,7 +114,7 @@ The free Workers plan is enough. You need a Cloudflare account and Node.js 22.13
 
 To use your own domain, add it in the Cloudflare dashboard under Workers, trailers-ng, Settings, Domains and Routes. To update, pull the latest code and run `npx wrangler deploy` again; secrets and the D1 data are kept.
 
-Workers Cache is enabled in `wrangler.toml`, so Cloudflare answers repeated requests from its cache without running the Worker. Meta responses are fresh for 6 hours and served stale for up to a day while they refresh; a response that missed a source because of an error is cached for 5 minutes only. Responses vary by `User-Agent`, because AIOMetadata gets a different response than other clients. AIOMetadata also caches trailer addon results for a day per title.
+Workers Cache is enabled in `wrangler.toml`, so Cloudflare answers repeated requests from its cache without running the Worker. How long a meta response stays fresh depends on the title: 6 hours for new titles, a day for released ones and a week for old movies and ended series, and it is served stale for a while longer (a day, a week and a month) while it refreshes. A response is ready within 4.5 seconds, below the 6 second timeout AIOMetadata uses for trailer addons; sources that take longer finish in the background and are stored for the next request, and such a response, or one that missed a source because of an error, is cached for 5 minutes only. AIOMetadata also caches trailer addon results for a day per title.
 
 ## Self-host
 
