@@ -28,7 +28,7 @@ It is meant to be used as a trailer source for a metadata addon such as AIOMetad
 
 Titles are matched by IMDb id (`tt…`) or TMDB id (`tmdb:…`); TMDB ids are mapped through Wikidata. Note that AIOMetadata only asks trailer addons by IMDb id. YouTube trailers are added after the direct files, at most four per language. Plex is queried by IMDb id directly; the ids of the other services come from Wikidata (through Wikidata Hub and `Special:EntityData`). Wikidata requests go through a queue: at most 2 at a time and 4 per second, and a request that waits longer than 4 seconds is dropped for that lookup.
 
-Resolved ids are cached for a year when all of them were found. When some are missing they are refreshed monthly, since Wikidata entries can gain ids later, or every 180 days for titles older than 2 years, which rarely gain new ids.
+Resolved ids are cached for a year when all of them were found. When some are missing they are refreshed monthly, since Wikidata entries can gain ids later.
 
 Source results are refreshed based on how likely a title is to get new trailers. New titles (released in the last 180 days, or series that aired recently or have an upcoming episode) refresh every 2 days, or every 12 hours when nothing was found. Released titles refresh every 14 days (3 days when nothing was found). Old titles (movies older than 2 years and ended series) refresh every 90 days (30 days when nothing was found). With a TMDB API key the release date and series status come from TMDB, otherwise from Wikidata.
 
