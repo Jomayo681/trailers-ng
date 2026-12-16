@@ -263,7 +263,7 @@ test('tmdb ids resolve through wikidata to the same trailers', async () => {
 
 test('cache time follows the title age, results with a failed or slow source are cached for minutes', async () => {
   const complete = await get(createAddon({ fetcher: fakeFetcher(routes()) }), '/en/meta/movie/tt15398776.json');
-  assert.equal(complete.headers.get('Cache-Control'), 'public, max-age=604800, stale-while-revalidate=2592000');
+  assert.equal(complete.headers.get('Cache-Control'), 'public, max-age=1209600, stale-while-revalidate=2592000');
   assert.equal(complete.headers.get('Vary'), null);
 
   const withoutPlex = routes().filter(([pattern]) => !String(pattern).includes('plex.tv/api'));
