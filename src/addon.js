@@ -53,7 +53,7 @@ export function createAddon({
   store = createMemoryStore(),
   tmdbApiKey,
   plexToken,
-  deadlineMs = 4500
+  deadlineMs = 5500
 } = {}) {
   const cached = createCachedLookup(store);
 

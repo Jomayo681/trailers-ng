@@ -59,10 +59,12 @@ export function tmdbReleasePolicy(release, now = Date.now()) {
   return settled ? { fresh: 180 * DAY, keep: 365 * DAY } : { fresh: 7 * DAY, keep: 90 * DAY };
 }
 
-export function idsPolicy(ids) {
+export function idsPolicy(ids, now = Date.now()) {
   if (!ids) return { fresh: DAY, keep: DAY };
   const complete = Boolean(ids.apple && ids.rottenTomatoes && ids.filmweb);
-  return complete ? { fresh: 365 * DAY, keep: 730 * DAY } : { fresh: 30 * DAY, keep: 365 * DAY };
+  if (complete) return { fresh: 365 * DAY, keep: 730 * DAY };
+  const old = daysSince(ids.released, now) >= OLD_DAYS;
+  return old ? { fresh: 180 * DAY, keep: 730 * DAY } : { fresh: 30 * DAY, keep: 365 * DAY };
 }
 
 export function appleCacheKey(storefront, apple) {

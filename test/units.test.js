@@ -155,6 +155,9 @@ test('resolved ids are kept for a year when complete and refreshed monthly when 
   assert.deepEqual(idsPolicy(null), { fresh: DAY, keep: DAY });
   assert.equal(idsPolicy({ apple: {}, rottenTomatoes: 'm/x', filmweb: '1' }).fresh, 365 * DAY);
   assert.equal(idsPolicy({ apple: null, rottenTomatoes: 'm/x', filmweb: '1' }).fresh, 30 * DAY);
+  const now = Date.parse('2026-12-16');
+  assert.equal(idsPolicy({ apple: null, rottenTomatoes: 'm/x', filmweb: '1', released: '1994-09-23' }, now).fresh, 180 * DAY);
+  assert.equal(idsPolicy({ apple: null, rottenTomatoes: 'm/x', filmweb: '1', released: '2026-06-01' }, now).fresh, 30 * DAY);
 });
 
 test('filmweb search accepts only a candidate with matching type, year and title', async () => {

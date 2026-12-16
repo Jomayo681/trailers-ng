@@ -28,7 +28,7 @@ It is meant to be used as a trailer source for a metadata addon such as AIOMetad
 
 Titles are matched by IMDb id (`tt…`) or TMDB id (`tmdb:…`); TMDB ids are mapped through Wikidata. Note that AIOMetadata only asks trailer addons by IMDb id. YouTube trailers are added after the direct files, at most four per language. Plex is queried by IMDb id directly; the ids of the other services come from Wikidata (through Wikidata Hub and `Special:EntityData`). Wikidata requests go through a queue: at most 2 at a time and 4 per second, and a request that waits longer than 4 seconds is dropped for that lookup.
 
-Resolved ids are cached for a year when all of them were found, and refreshed monthly when some are missing, since Wikidata entries can gain ids later.
+Resolved ids are cached for a year when all of them were found. When some are missing they are refreshed monthly, since Wikidata entries can gain ids later, or every 180 days for titles older than 2 years, which rarely gain new ids.
 
 Source results are refreshed based on how likely a title is to get new trailers. New titles (released in the last 180 days, or series that aired recently or have an upcoming episode) refresh every 2 days, or every 12 hours when nothing was found. Released titles refresh every 14 days (3 days when nothing was found). Old titles (movies older than 2 years and ended series) refresh every 90 days (30 days when nothing was found). With a TMDB API key the release date and series status come from TMDB, otherwise from Wikidata.
 
@@ -114,7 +114,7 @@ The free Workers plan is enough. You need a Cloudflare account and Node.js 22.13
 
 To use your own domain, add it in the Cloudflare dashboard under Workers, trailers-ng, Settings, Domains and Routes. To update, pull the latest code and run `npx wrangler deploy` again; secrets and the D1 data are kept.
 
-Workers Cache is enabled in `wrangler.toml`, so Cloudflare answers repeated requests from its cache without running the Worker. How long a meta response stays fresh depends on the title: 6 hours for new titles, a day for released ones and a week for old movies and ended series, and it is served stale for a while longer (a day, a week and a month) while it refreshes. A response is ready within 4.5 seconds, below the 6 second timeout AIOMetadata uses for trailer addons; sources that take longer finish in the background and are stored for the next request, and such a response, or one that missed a source because of an error, is cached for 5 minutes only. AIOMetadata also caches trailer addon results for a day per title.
+Workers Cache is enabled in `wrangler.toml`, so Cloudflare answers repeated requests from its cache without running the Worker. How long a meta response stays fresh depends on the title: 6 hours for new titles, a day for released ones and a week for old movies and ended series, and it is served stale for a while longer (a day, a week and a month) while it refreshes. A response is ready within 5.5 seconds, below the 6 second timeout AIOMetadata uses for trailer addons; sources that take longer finish in the background and are stored for the next request, and such a response, or one that missed a source because of an error, is cached for 5 minutes only. AIOMetadata also caches trailer addon results for a day per title.
 
 ## Self-host
 
