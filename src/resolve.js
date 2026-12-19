@@ -1,4 +1,5 @@
 import { storefrontFor } from './config.js';
+import { baseLanguage } from './hls.js';
 import { applePreview } from './providers/apple.js';
 import { filmwebTrailers, findFilmwebId } from './providers/filmweb.js';
 import { plexTrailers } from './providers/plex.js';
@@ -72,7 +73,7 @@ export function appleCacheKey(storefront, apple) {
 export function appleTrailers(preview, languages, storefront, apple, origin) {
   if (!preview) return [];
   return languages
-    .filter(language => preview.audio.includes(language))
+    .filter(language => preview.audio.includes(baseLanguage(language)))
     .map(language => ({
       source: 'apple',
       url:

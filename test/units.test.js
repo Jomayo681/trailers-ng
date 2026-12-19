@@ -24,6 +24,17 @@ test('config uses a readable url segment', () => {
   assert.equal(decodeConfig('not a config!'), null);
 });
 
+test('config supports the two portuguese languages', () => {
+  assert.equal(encodeConfig({ lang: 'pt-br', english: true }), 'pt-br+en');
+  assert.equal(encodeConfig({ lang: 'pt-br', english: false }), 'pt-br');
+  assert.equal(encodeConfig({ lang: 'pt', english: true }), 'pt+en');
+  assert.deepEqual(decodeConfig('pt-br'), { lang: 'pt-br', english: false, youtube: true, fusion: false });
+  assert.deepEqual(decodeConfig('pt-br+en'), { lang: 'pt-br', english: true, youtube: true, fusion: false });
+  assert.deepEqual(decodeConfig('pt+en'), { lang: 'pt', english: true, youtube: true, fusion: false });
+  assert.deepEqual(decodeConfig('pt'), { lang: 'pt', english: false, youtube: true, fusion: false });
+  assert.equal(decodeConfig('pt-xx'), null);
+});
+
 test('old base64 config urls still work', () => {
   assert.deepEqual(decodeConfig('eyJsIjoicGwiLCJlIjoxfQ'), { lang: 'pl', english: true, youtube: true, fusion: false });
   assert.deepEqual(decodeConfig('eyJsIjoicGwiLCJlIjoxLCJvIjoxfQ'), { lang: 'pl', english: true, youtube: true, fusion: false });
@@ -323,10 +334,10 @@ test('webedia versions are classified per site', async () => {
     ['de', 'Oppenheimer Trailer (3) OV', 'en'],
     ['es', 'Oppenheimer Tráiler (2)', 'es'],
     ['es', 'Oppenheimer Teaser VO', 'en'],
-    ['pt', 'Oppenheimer Trailer Legendado', 'pt'],
-    ['pt', 'Divertida Mente 2 Teaser Trailer Dublado', 'pt'],
-    ['pt', 'Oppenheimer Teaser Original', 'en'],
-    ['pt', 'Duna: Parte 2 Trailer Oficial', 'en'],
+    ['pt-br', 'Oppenheimer Trailer Legendado', 'pt-br'],
+    ['pt-br', 'Divertida Mente 2 Teaser Trailer Dublado', 'pt-br'],
+    ['pt-br', 'Oppenheimer Teaser Original', 'en'],
+    ['pt-br', 'Duna: Parte 2 Trailer Oficial', 'en'],
     ['tr', 'Ters Yüz 2 Dublajlı Fragman', 'tr'],
     ['tr', 'Oppenheimer Altyazılı Fragman', 'tr'],
     ['tr', 'Oppenheimer Fragman', 'en']
@@ -335,6 +346,16 @@ test('webedia versions are classified per site', async () => {
     assert.equal(versionLanguage(WEBEDIA_SITES[language], name, language, 'en'), expected, `${language}: ${name}`);
   }
   assert.equal(versionLanguage(WEBEDIA_SITES.fr, 'Bande-annonce VO', 'fr', null), null);
+  assert.ok(WEBEDIA_SITES['pt-br']);
+  assert.equal(WEBEDIA_SITES.pt, undefined);
+});
+
+test('webedia has no site for portuguese from portugal', async () => {
+  const { webediaTrailers } = await import('../src/providers/webedia.js');
+  const { fakeFetcher } = await import('./helpers.js');
+  const fetcher = fakeFetcher([]);
+  assert.deepEqual(await webediaTrailers(fetcher, { allocine: '296168', originalLanguage: 'en' }, 'pt'), []);
+  assert.equal(fetcher.calls.length, 0);
 });
 
 test('webedia trailers are read from the listing and video pages', async () => {
@@ -398,6 +419,20 @@ test('mubi trailers are kept only in the requested language', async () => {
   assert.equal(french.thumbnail, 'https://assets.mubicdn.net/images/film/317388/image-w1280.jpg');
   assert.equal(mubiFilmToTrailer(film('en_us'), 'pl'), null);
   assert.equal(mubiFilmToTrailer({}, 'fr'), null);
+});
+
+test('mubi knows the brazilian country only for portuguese from brazil', async () => {
+  const { mubiCountry, mubiFilmToTrailer } = await import('../src/providers/mubi.js');
+  assert.equal(mubiCountry('pt-br'), 'BR');
+  assert.equal(mubiCountry('pt'), null);
+  const brazilian = mubiFilmToTrailer(
+    {
+      trailer_url: 'https://trailers.mubicdn.net/317388/optimised/720p-t-oppenheimer-2022_pt_br_1507.238_1280_720_1671412979.mp4',
+      optimised_trailers: []
+    },
+    'pt-br'
+  );
+  assert.equal(brazilian?.lang, 'pt-br');
 });
 
 test('a refresh that returns the same value is marked unchanged', async () => {
@@ -471,6 +506,20 @@ test('release stage uses tmdb series status and movie age', async () => {
   assert.equal(tmdbReleasePolicy({ released: '1999-03-31' }, now).fresh, 180 * DAY);
   assert.equal(tmdbReleasePolicy({ ...series, ended: true }, now).fresh, 180 * DAY);
   assert.equal(tmdbReleasePolicy(series, now).fresh, 7 * DAY);
+});
+
+test('tmdb videos map to the regional language when it is known', async () => {
+  const { tmdbVideosToTrailers, videoLanguages } = await import('../src/providers/youtube.js');
+  const trailers = tmdbVideosToTrailers([
+    { site: 'YouTube', key: 'aaaaaaaaaaa', type: 'Trailer', iso_639_1: 'pt', iso_3166_1: 'BR', name: 'Português BR' },
+    { site: 'YouTube', key: 'bbbbbbbbbbb', type: 'Trailer', iso_639_1: 'pt', iso_3166_1: 'PT', name: 'Português PT' },
+    { site: 'YouTube', key: 'ccccccccccc', type: 'Trailer', iso_639_1: 'en', iso_3166_1: 'US', name: 'English' }
+  ]);
+  assert.deepEqual(trailers.map(trailer => trailer.lang), ['pt-br', 'pt', 'en']);
+  assert.deepEqual(videoLanguages('pt-br'), ['pt', 'pt-BR']);
+  assert.deepEqual(videoLanguages('pt'), ['pt', 'pt-PT']);
+  assert.deepEqual(videoLanguages('pl'), ['pl']);
+  assert.deepEqual(videoLanguages('en'), ['en']);
 });
 
 test('tmdb details map to release info', async () => {

@@ -5,6 +5,7 @@ import { encodeConfig } from '../src/config.js';
 import {
   APPLE_PAGE,
   APPLE_PLAYLIST,
+  APPLE_PLAYLIST_PT_BR,
   FILMWEB_PAGE,
   FILMWEB_VIDEOS,
   PLEX_EXTRAS,
@@ -54,6 +55,21 @@ test('manifest and configure page are served with and without config', async () 
   assert.equal((await get(addon, '/manifest.json')).status, 200);
   assert.equal((await get(addon, '/bad!config/manifest.json')).status, 400);
   assert.equal((await get(addon, '/pl+en/manifest.json')).status, 200);
+});
+
+test('the manifest has a separate build for portuguese from brazil', async () => {
+  const addon = createAddon({ fetcher: fakeFetcher([]) });
+
+  const brazilian = await (await get(addon, '/pt-br/manifest.json')).json();
+  assert.equal(brazilian.name, 'Trailers NG (PT-BR)');
+  assert.match(brazilian.description, /Português \(Brasil\)/);
+
+  const portugal = await (await get(addon, '/pt/manifest.json')).json();
+  assert.equal(portugal.name, 'Trailers NG (PT)');
+  assert.match(portugal.description, /Português \(Portugal\)/);
+
+  const page = await get(addon, '/pt-br/configure');
+  assert.match(await page.text(), /<option value="pt-br" selected>/);
 });
 
 test('only preferred language trailers are returned when there are any', async () => {
@@ -107,6 +123,25 @@ test('apple playlist endpoint rewrites the playlist for the requested language',
   assert.match(body, /LANGUAGE="pl"/);
   assert.doesNotMatch(body, /LANGUAGE="en-US"/);
   assert.equal((await get(addon, '/hls/pl/pl/movie/not-an-id.m3u8')).status, 404);
+});
+
+test('the brazilian portuguese config matches the pt-BR apple audio track', async () => {
+  const routes = [
+    ...wikidataRoutes(),
+    [/tv\.apple\.com\/br\/movie\/umc\.cmc\.5gylew9icuhfiifdv3oxwxen8/, APPLE_PAGE],
+    [/play-edge\.itunes\.apple\.com\/WebObjects\/MZPlayLocal\.woa\/hls\/playlist\.m3u8/, APPLE_PLAYLIST_PT_BR]
+  ];
+  const addon = createAddon({ fetcher: fakeFetcher(routes) });
+
+  const { meta } = await (await get(addon, '/pt-br/meta/movie/tt15398776.json')).json();
+  assert.deepEqual(meta.trailerStreams.map(stream => stream.title), ['Trailer · PT-BR']);
+  assert.equal(meta.trailerStreams[0].url, `${ORIGIN}/hls/pt-br/br/movie/umc.cmc.5gylew9icuhfiifdv3oxwxen8.m3u8`);
+
+  const playlist = await get(addon, '/hls/pt-br/br/movie/umc.cmc.5gylew9icuhfiifdv3oxwxen8.m3u8');
+  assert.equal(playlist.status, 200);
+  const body = await playlist.text();
+  assert.match(body, /LANGUAGE="pt-BR"/);
+  assert.doesNotMatch(body, /LANGUAGE="en-US"/);
 });
 
 test('source results are cached between requests', async () => {

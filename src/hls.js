@@ -66,13 +66,14 @@ export function describePlaylist(playlist) {
 export function playlistForLanguage(playlist, baseUrl, language) {
   const all = lines(playlist);
   if (all[0] !== '#EXTM3U' || all.some(line => line.startsWith('#EXT-X-SESSION-KEY:'))) return null;
+  const wanted = baseLanguage(language);
 
   const renditions = new Map();
   for (const line of all) {
     if (!line.startsWith('#EXT-X-MEDIA:')) continue;
     const attributes = parseAttributes(line);
     if (attribute(attributes, 'TYPE') !== 'AUDIO') continue;
-    if (baseLanguage(attribute(attributes, 'LANGUAGE')) !== language) continue;
+    if (baseLanguage(attribute(attributes, 'LANGUAGE')) !== wanted) continue;
     if (attribute(attributes, 'CHARACTERISTICS')?.includes('public.accessibility.describes-video')) continue;
     const group = attribute(attributes, 'GROUP-ID');
     const uri = absoluteUri(attribute(attributes, 'URI'), baseUrl);

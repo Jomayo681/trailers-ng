@@ -71,7 +71,7 @@ export function createAddon({
 
   async function serveHls([language, storefront, kind, file], waitUntil) {
     const id = file?.replace(/\.m3u8$/, '');
-    if (!/^[a-z]{2}$/.test(language ?? '') || !/^[a-z]{2}$/.test(storefront ?? '')) return null;
+    if (!/^[a-z]{2}(?:-[a-z]{2})?$/.test(language ?? '') || !/^[a-z]{2}$/.test(storefront ?? '')) return null;
     if (!['movie', 'show'].includes(kind) || !APPLE_ID.test(id ?? '') || !file.endsWith('.m3u8')) return null;
     const apple = { id, kind };
     const preview = await cached(appleCacheKey(storefront, apple), sourcePolicy('new'), () => applePreview(fetcher, apple, storefront), {

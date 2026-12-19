@@ -5,7 +5,8 @@ export const LANGUAGES = {
   de: { name: 'Deutsch', storefront: 'de' },
   es: { name: 'Español', storefront: 'es' },
   it: { name: 'Italiano', storefront: 'it' },
-  pt: { name: 'Português', storefront: 'br' },
+  pt: { name: 'Português (Portugal)', storefront: 'pt' },
+  'pt-br': { name: 'Português (Brasil)', storefront: 'br' },
   cs: { name: 'Čeština', storefront: 'cz' },
   hu: { name: 'Magyar', storefront: 'hu' },
   tr: { name: 'Türkçe', storefront: 'tr' },
@@ -32,7 +33,7 @@ export function encodeConfig(config) {
   return parts.join('+');
 }
 
-const READABLE_CONFIG = /^([a-z]{2})((?:\+(?:en|noyt|fusion))*)$/;
+const READABLE_CONFIG = /^([a-z]{2}(?:-[a-z]{2})?)((?:\+(?:en|noyt|fusion))*)$/;
 
 export function decodeConfig(segment) {
   if (!segment) return { ...DEFAULT_CONFIG };
