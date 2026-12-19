@@ -21,6 +21,7 @@ const LABELS = {
   fr: { trailer: 'Bande-annonce', teaser: 'Teaser' },
   es: { trailer: 'Tráiler', teaser: 'Teaser' },
   pt: { trailer: 'Trailer', teaser: 'Teaser' },
+  'pt-br': { trailer: 'Trailer', teaser: 'Teaser' },
   tr: { trailer: 'Fragman', teaser: 'Teaser' },
   default: { trailer: 'Trailer', teaser: 'Teaser' }
 };

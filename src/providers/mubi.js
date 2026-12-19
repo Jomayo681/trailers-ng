@@ -1,7 +1,7 @@
 import { BROWSER_USER_AGENT, fetchJson, httpsUrl } from '../http.js';
 
 const API = 'https://api.mubi.com/v3/films';
-const COUNTRIES = { en: 'US', pl: 'PL', fr: 'FR', de: 'DE', es: 'ES', it: 'IT', pt: 'BR', cs: 'CZ', hu: 'HU', tr: 'TR', ja: 'JP' };
+const COUNTRIES = { en: 'US', pl: 'PL', fr: 'FR', de: 'DE', es: 'ES', it: 'IT', 'pt-br': 'BR', cs: 'CZ', hu: 'HU', tr: 'TR', ja: 'JP' };
 
 export function mubiCountry(language) {
   return COUNTRIES[language] ?? null;
@@ -9,6 +9,10 @@ export function mubiCountry(language) {
 
 export function trailerLanguage(url) {
   return /_([a-z]{2})_[a-z]{2}_[\d.]+_\d+_\d+_\d+\.mp4$/.exec(url ?? '')?.[1] ?? null;
+}
+
+function baseLanguage(code) {
+  return typeof code === 'string' ? code.split('-')[0].toLowerCase() : '';
 }
 
 function bestTrailer(film) {
@@ -24,7 +28,7 @@ function bestTrailer(film) {
 export function mubiFilmToTrailer(film, language) {
   const trailer = bestTrailer(film);
   if (!trailer || new URL(trailer.url).hostname !== 'trailers.mubicdn.net') return null;
-  if (trailerLanguage(trailer.url) !== language) return null;
+  if (trailerLanguage(trailer.url) !== baseLanguage(language)) return null;
   return {
     source: 'mubi',
     url: trailer.url,

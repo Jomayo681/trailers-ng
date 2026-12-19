@@ -33,7 +33,7 @@ export const WEBEDIA_SITES = {
     original: /\bVO\b/,
     unmarked: 'local'
   },
-  pt: {
+  'pt-br': {
     source: 'adorocinema',
     origin: 'https://www.adorocinema.com',
     list: id => `/filmes/filme-${id}/trailers/`,

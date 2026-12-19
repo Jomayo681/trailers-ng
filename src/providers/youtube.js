@@ -1,9 +1,35 @@
+import { LANGUAGES } from '../config.js';
 import { fetchJson } from '../http.js';
 
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 const TMDB = 'https://api.themoviedb.org/3';
 const CINEMETA = 'https://v3-cinemeta.strem.io';
 const KINDS = { Trailer: 'trailer', Teaser: 'teaser' };
+
+function languageKeys() {
+  return Object.keys(LANGUAGES);
+}
+
+function videoLanguage(video) {
+  const iso = video?.iso_639_1;
+  const region = video?.iso_3166_1;
+  if (typeof iso === 'string' && typeof region === 'string') {
+    const regional = `${iso}-${region.toLowerCase()}`;
+    if (Object.hasOwn(LANGUAGES, regional)) return regional;
+  }
+  return iso;
+}
+
+export function videoLanguages(language) {
+  const entry = LANGUAGES[language];
+  if (!entry) return [language];
+  const [base, region] = language.split('-');
+  const regionCode = (region ?? entry.storefront).toUpperCase();
+  if (region) return [base, `${base}-${regionCode}`];
+  const variants = languageKeys().filter(key => key.split('-')[0] === base);
+  if (variants.length > 1) return [language, `${language}-${regionCode}`];
+  return [language];
+}
 
 function thumbnail(ytId) {
   return `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`;
@@ -32,7 +58,7 @@ export function tmdbVideosToTrailers(videos) {
         Number(b.official === true) - Number(a.official === true) ||
         String(b.published_at ?? '').localeCompare(String(a.published_at ?? ''))
     )
-    .map(video => youtubeTrailer({ ytId: video.key, title: video.name?.trim(), lang: video.iso_639_1, kind: KINDS[video.type] }));
+    .map(video => youtubeTrailer({ ytId: video.key, title: video.name?.trim(), lang: videoLanguage(video), kind: KINDS[video.type] }));
 }
 
 async function tmdbIdFor(fetcher, { imdbId, tmdbId, type }, apiKey) {
@@ -71,8 +97,9 @@ export async function tmdbTrailers(fetcher, { imdbId, tmdbId, type }, apiKey, la
   const media = type === 'series' ? 'tv' : 'movie';
   const id = await tmdbIdFor(fetcher, { imdbId, tmdbId, type }, apiKey);
   if (!id) return [];
+  const include = [...new Set(languages.flatMap(language => videoLanguages(language)))];
   const videos = tmdbRequest(`${media}/${id}/videos`, apiKey, {
-    include_video_language: languages.join(',')
+    include_video_language: include.join(',')
   });
   const data = await fetchJson(fetcher, videos.url, { headers: videos.headers, strict: true });
   return tmdbVideosToTrailers(data?.results);

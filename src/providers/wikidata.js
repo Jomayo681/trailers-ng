@@ -12,7 +12,7 @@ const NUMERIC_ID = /^\d+$/;
 const schedule = createLimiter({ concurrency: 2, intervalMs: 250, maxWaitMs: 4000 });
 
 const LANGUAGE_CODES = {
-  Q1860: 'en', Q809: 'pl', Q150: 'fr', Q188: 'de', Q1321: 'es', Q652: 'it', Q5146: 'pt', Q750553: 'pt',
+  Q1860: 'en', Q809: 'pl', Q150: 'fr', Q188: 'de', Q1321: 'es', Q652: 'it', Q5146: 'pt-br', Q750553: 'pt-br',
   Q9056: 'cs', Q9067: 'hu', Q256: 'tr', Q5287: 'ja', Q9176: 'ko', Q7850: 'zh', Q9192: 'zh', Q7737: 'ru',
   Q7411: 'nl', Q9027: 'sv', Q9035: 'da', Q9043: 'no', Q25167: 'nb', Q1412: 'fi', Q1568: 'hi', Q9288: 'he',
   Q13955: 'ar', Q9168: 'fa', Q9217: 'th', Q8798: 'uk', Q9129: 'el', Q7913: 'ro', Q9240: 'id'
